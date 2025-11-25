@@ -6,10 +6,10 @@ import {
   APIProvider,
   Map,
   Pin,
-  Circle
+  useMap,
 } from '@vis.gl/react-google-maps';
 import { Loader, Wand2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -43,6 +43,38 @@ type ZonesClientProps = {
   apiKey: string;
   userLocations: { userId: string; latitude: number; longitude: number }[];
 };
+
+type CircleProps = {
+  center: { lat: number; lng: number };
+  radius: number;
+  strokeColor?: string;
+  strokeOpacity?: number;
+  strokeWeight?: number;
+  fillColor?: string;
+  fillOpacity?: number;
+};
+
+const CircleComponent = (props: CircleProps) => {
+  const map = useMap();
+  const [circle, setCircle] = useState<google.maps.Circle | null>(null);
+
+  useEffect(() => {
+    if (!map) return;
+    
+    const newCircle = new google.maps.Circle({
+      ...props,
+      map,
+    });
+    setCircle(newCircle);
+
+    return () => {
+      newCircle.setMap(null);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, JSON.stringify(props)]);
+
+  return null;
+}
 
 export default function ZonesClient({ apiKey, userLocations }: ZonesClientProps) {
   const { toast } = useToast();
@@ -91,8 +123,11 @@ export default function ZonesClient({ apiKey, userLocations }: ZonesClientProps)
     },
     { lat: 0, lng: 0 }
   );
-  centerPosition.lat /= userLocations.length;
-  centerPosition.lng /= userLocations.length;
+  if (userLocations.length > 0) {
+    centerPosition.lat /= userLocations.length;
+    centerPosition.lng /= userLocations.length;
+  }
+  
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -118,7 +153,7 @@ export default function ZonesClient({ apiKey, userLocations }: ZonesClientProps)
                 </AdvancedMarker>
               ))}
                {suggestedZones.map((zone, index) => (
-                <Circle
+                <CircleComponent
                   key={index}
                   center={{ lat: zone.centerLatitude, lng: zone.centerLongitude }}
                   radius={zone.radius}
